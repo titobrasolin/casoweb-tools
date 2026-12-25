@@ -28,10 +28,16 @@ passa da soli al processore.
 
 ## Buono a sapersi
 
-- **Riservatezza.** L'audio non lascia il PC. La rete serve la prima volta
-  per scaricare il modello da Hugging Face (circa 1,6 GB per `large-v3-turbo`);
-  in seguito, a ogni avvio, si controlla soltanto se il modello è aggiornato.
-  Per non collegarsi affatto: `HF_HUB_OFFLINE=1 casoweb trascrivi vocale.ogg`.
+- **Riservatezza.** L'audio non lascia il PC. La rete serve solo a scaricare
+  il modello da Hugging Face (circa 1,6 GB per `large-v3-turbo`) se manca o è
+  incompleto; poi si lavora anche senza connessione.
+- **Aggiornare il modello.** Il comando usa sempre quello già scaricato e non
+  cerca versioni nuove (escono di rado). Per aggiornarlo:
+  `uvx --from huggingface_hub hf download mobiuslabsgmbh/faster-whisper-large-v3-turbo`.
+- **Errori.** Se un file non si legge o Whisper non riesce a trascriverlo, il
+  comando lo segnala, prosegue con gli altri e alla fine esce con codice 1; per
+  quel file non scrive nulla, quindi basta rilanciare. Se invece non si carica il
+  modello, si ferma subito.
 - **Nomi propri.** Sono l'errore più comune: `--nomi` suggerisce a Whisper come
   si scrivono persone e luoghi.
 - **Vocali di uno o due secondi.** Sono i meno affidabili: con così poco contesto

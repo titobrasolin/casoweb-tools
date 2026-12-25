@@ -202,3 +202,19 @@ def test_durata_esatta_anche_per_aac_senza_indice(tmp_path):
                     "-c:a", "aac", "-b:a", "64k", "-f", "adts", str(f)], check=True)
     assert ir.durata(f) == pytest.approx(95.0, abs=0.1)
     assert ir.durata(tmp_path / "manca.aac") is None
+
+
+@needs_ffmpeg
+def test_lingua_e_modello_controllati_prima_di_segmentare(tmp_path, senza_modelli, monkeypatch):
+    import sys
+    import types
+
+    monkeypatch.setenv("CASOWEB_IGNORA_CPU", "1")
+    monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(available_models=lambda: ["tiny"]))
+    monkeypatch.setattr(ir, "segment_audio", lambda *a: pytest.fail("non doveva segmentare"))
+    src = tmp_path / "reg.wav"
+    src.write_bytes(b"")
+    for opzione, valore, atteso in (("--lingua", "italiano", "Lingua non valida"),
+                                    ("--modello", "enorme", "Modello non valido")):
+        res = CliRunner().invoke(main, ["separa-parlato", str(src), opzione, valore])
+        assert res.exit_code == 1 and isinstance(res.exception, SystemExit) and atteso in res.output

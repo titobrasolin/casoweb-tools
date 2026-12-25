@@ -140,3 +140,48 @@ def test_dipendenze_mancanti_suggerisce_l_extra(tmp_path, monkeypatch):
     src.write_bytes(b"")
     res = CliRunner().invoke(main, ["trascrivi", str(src)])
     assert res.exit_code == 1 and "extra 'trascrivi'" in res.output
+
+
+@needs_ffmpeg
+def test_errore_di_whisper_su_un_file_non_ferma_gli_altri(tmp_path, monkeypatch, whisper_finto):
+    files = [_vocale(tmp_path / f"{n}.ogg") for n in "abc"]
+    (tmp_path / "b.txt").write_text("versione precedente\n", encoding="utf-8")
+    finto, giri = sp.transcribe_intervals, []
+
+    def a_volte_fallisce(*args):
+        giri.append(1)
+        if len(giri) < 3:
+            raise RuntimeError("guasto di prova")
+        return finto(*args)
+
+    monkeypatch.setattr(sp, "transcribe_intervals", a_volte_fallisce)
+    res = CliRunner().invoke(main, ["trascrivi", *map(str, files), "--srt", "--sovrascrivi"])
+    assert res.exit_code == 1 and "a.ogg: Whisper non è riuscito" in res.output and "guasto di prova" in res.output
+    assert not (tmp_path / "a.txt").exists() and not (tmp_path / "a.srt").exists()
+    assert (tmp_path / "b.txt").read_text(encoding="utf-8") == "versione precedente\n"
+    assert (tmp_path / "c.txt").exists() and (tmp_path / "c.srt").exists()
+
+
+@needs_ffmpeg
+def test_modello_che_non_si_carica_ferma_tutto(tmp_path, monkeypatch):
+    monkeypatch.setattr("casoweb_tools.cmds.trascrivi.DIPENDENZE", ("numpy",))
+    tentativi = []
+
+    def load_model(*a):
+        tentativi.append(a)
+        raise RuntimeError("file rovinato")
+
+    monkeypatch.setattr(sp, "load_model", load_model)
+    files = [str(_vocale(tmp_path / f"{n}.ogg")) for n in "ab"]
+    res = CliRunner().invoke(main, ["trascrivi", *files])
+    assert res.exit_code == 1 and isinstance(res.exception, SystemExit)
+    assert "non si carica: file rovinato" in res.output
+    assert len(tentativi) == 1 and not list(tmp_path.glob("*.txt"))
+
+
+@needs_ffmpeg
+def test_lingua_non_valida(tmp_path, whisper_finto):
+    src = _vocale(tmp_path / "v.ogg")
+    res = CliRunner().invoke(main, ["trascrivi", str(src), "--lingua", "italiano"])
+    assert res.exit_code == 1 and "Lingua non valida: 'italiano'" in res.output and "auto" in res.output
+    assert not whisper_finto and not (tmp_path / "v.txt").exists()

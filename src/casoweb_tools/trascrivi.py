@@ -7,8 +7,7 @@ Usa lo stesso Whisper di `casoweb separa-parlato` (GPU se disponibile, altriment
 processore), caricato una volta sola per tutti i file. Non segmenta parlato e
 musica, quindi non richiede TensorFlow.
 
-L'audio resta sul PC: la rete serve a scaricare il modello la prima volta e poi, a ogni
-avvio, a controllare se è aggiornato (HF_HUB_OFFLINE=1 evita anche questo).
+L'audio resta sul PC: la rete serve solo a scaricare il modello, se non è già in cache.
 
 Interfaccia a riga di comando: `casoweb trascrivi` (vedi casoweb_tools.cmds.trascrivi).
 """
@@ -88,6 +87,7 @@ def run(ingressi: list[Path], o: Opzioni, mostra: Callable[[str], None] = print)
     """Trascrive i file e passa ogni testo a `mostra`; restituisce quanti non sono riusciti."""
     if shutil.which("ffmpeg") is None:
         raise SystemExit(manca_programma("ffmpeg"))
+    sp.controlla_lingua(o.lingua, auto=True)
     dest = destinazioni(ingressi, o.outdir)
     if o.outdir:
         o.outdir.mkdir(parents=True, exist_ok=True)
@@ -113,7 +113,13 @@ def run(ingressi: list[Path], o: Opzioni, mostra: Callable[[str], None] = print)
         logger.info(f"[{n}/{len(dest)}] {audio.name} ({durata:.0f} s)")
         parole = []
         if durata >= MIN_DURATA:
-            parole = sp.transcribe_intervals([(0.0, durata)], mono, whisper, stato)
+            try:
+                parole = sp.transcribe_intervals([(0.0, durata)], mono, whisper, stato)
+            except Exception as exc:  # se è il modello a non caricarsi arriva SystemExit, e ci si ferma
+                logger.debug("Trascrizione fallita", exc_info=True)
+                logger.error(f"{audio.name}: Whisper non è riuscito a trascriverlo ({exc or type(exc).__name__}).")
+                falliti += 1
+                continue
         testo = paragrafi(parole, o.pausa)
         if not testo:
             logger.warning(f"{audio.name}: nessun parlato riconosciuto.")
