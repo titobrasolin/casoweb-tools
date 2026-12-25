@@ -20,6 +20,8 @@ separa-parlato = [
     "faster-whisper",
     "numpy",
 ]
+# Solo Whisper, senza tensorflow: va bene qualsiasi Python supportato
+trascrivi = ["faster-whisper", "numpy"]
 # YAMNet in versione TFLite: pochi MB, nessun tensorflow
 rileva-suoni = ["ai-edge-litert", "numpy"]
 # PC senza GPU NVIDIA: va usato insieme a scripts/overrides-cpu.txt (vedi README),
