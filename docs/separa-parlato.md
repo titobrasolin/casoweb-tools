@@ -82,7 +82,9 @@ può sbagliare di parecchi secondi e far cadere l'ultimo blocco oltre la fine.
   31 minuti di parlato: circa 40 minuti con un i5-5200U, meno di 2 con una
   GTX 1060.
 
-Il modello si può scaricare in anticipo:
+Il modello si scarica da Hugging Face solo se manca o è incompleto; poi si usa
+quello in cache, senza contattare la rete. Lo stesso comando serve a scaricarlo
+in anticipo e ad aggiornarlo, se ne esce una versione nuova:
 
 ```bash
 HF_HUB_DISABLE_XET=1 uvx --from huggingface_hub hf download mobiuslabsgmbh/faster-whisper-large-v3-turbo

@@ -391,6 +391,68 @@ def preload_cuda_libs() -> None:
                     pass
 
 
+# Codici accettati da Whisper (gli stessi di faster_whisper.tokenizer): qui per controllarli senza caricarlo
+LINGUE = frozenset("""
+    af am ar as az ba be bg bn bo br bs ca cs cy da de el en es et eu fa fi fo fr gl gu ha haw he hi hr ht hu hy
+    id is it ja jw ka kk km kn ko la lb ln lo lt lv mg mi mk ml mn mr ms mt my ne nl nn no oc pa pl ps pt ro ru
+    sa sd si sk sl sn so sq sr su sv sw ta te tg th tk tl tr tt uk ur uz vi yi yo yue zh
+""".split())
+
+
+def controlla_lingua(codice: str, auto: bool = False) -> None:
+    """Si ferma se `codice` non è una lingua di Whisper; `auto`: il comando sa anche riconoscerla da solo."""
+    if codice in LINGUE or (auto and codice == "auto"):
+        return
+    raise SystemExit(f"Lingua non valida: {codice!r}. Serve un codice come it, en, fr, de, es"
+                     + (", oppure auto per riconoscerla." if auto else "."))
+
+
+def controlla_modello(nome: str) -> None:
+    """Si ferma se `nome` non è un modello di faster-whisper, un id di Hugging Face o una cartella."""
+    from faster_whisper import available_models
+
+    if Path(nome).is_dir() or "/" in nome or nome in available_models():
+        return
+    raise SystemExit(f"Modello non valido: {nome!r}. Modelli disponibili: {', '.join(available_models())}.\n"
+                     "Vanno bene anche un modello CTranslate2 di Hugging Face (autore/nome) o una cartella che lo contiene.")
+
+
+def modello_completo(cartella: Path) -> bool:
+    """Ci sono tutti i file che servono a faster-whisper per partire senza rete?"""
+    return (all((cartella / f).is_file() for f in ("config.json", "model.bin", "tokenizer.json"))
+            and any(cartella.glob("vocabulary.*")))
+
+
+def trova_modello(nome: str) -> str:
+    """Cartella del modello: quella in cache, senza contattare la rete; si scarica solo se manca o è incompleto."""
+    from faster_whisper import download_model
+
+    controlla_modello(nome)
+    if Path(nome).is_dir():
+        cartella = Path(nome)
+    else:
+        try:
+            cartella = Path(download_model(nome, local_files_only=True))
+            if modello_completo(cartella):
+                logger.debug(f"Modello in cache: {cartella}")
+                return str(cartella)
+        except FileNotFoundError:  # non è in cache, o huggingface_hub sa che manca qualche file
+            pass
+        except ValueError as exc:  # es. "a/b/c": non può essere un id di Hugging Face
+            raise SystemExit(f"Modello non valido: {nome!r} non è una cartella né un modello di Hugging Face "
+                             "(autore/nome).") from exc
+        logger.info(f"Scarico il modello '{nome}' da Hugging Face (solo questa volta, può richiedere qualche minuto)...")
+        try:
+            cartella = Path(download_model(nome))
+        except Exception as exc:
+            dettagli = (str(exc).strip() or type(exc).__name__).splitlines()[0]
+            raise SystemExit(f"Il modello '{nome}' non è (tutto) su questo PC e non riesco a scaricarlo: "
+                             f"controlla il nome e la connessione.\nDettagli: {dettagli}") from exc
+    if not (cartella / "model.bin").is_file():
+        raise SystemExit(f"'{nome}' non contiene un modello Whisper in formato CTranslate2 (manca model.bin).")
+    return str(cartella)
+
+
 def load_model(name: str, device: str, compute_type: str = "auto"):
     logger.debug("Carico faster-whisper (CTranslate2)...")
     import ctranslate2
@@ -408,6 +470,7 @@ def load_model(name: str, device: str, compute_type: str = "auto"):
             use_cuda = False
         if device == "cuda" and not use_cuda:
             raise SystemExit("Nessuna GPU CUDA disponibile per CTranslate2.")
+    percorso = trova_modello(name)
     if use_cuda:
         ctype = compute_type
         if ctype == "auto":
@@ -416,7 +479,7 @@ def load_model(name: str, device: str, compute_type: str = "auto"):
                          "float32")
         logger.info(f"Whisper '{name}' su GPU (compute_type={ctype})")
         try:
-            model = WhisperModel(name, device="cuda", compute_type=ctype)
+            model = WhisperModel(percorso, device="cuda", compute_type=ctype)
             # prova a vuoto: gli errori di cuBLAS/cuDNN emergono solo alla prima trascrizione
             list(model.transcribe(np.zeros(16000, dtype=np.float32))[0])
             return model, "cuda"
@@ -426,7 +489,7 @@ def load_model(name: str, device: str, compute_type: str = "auto"):
             logger.warning(f"GPU non utilizzabile ({exc}); ripiego sul processore.")
     ctype = "int8" if compute_type == "auto" else compute_type
     logger.info(f"Whisper '{name}' su CPU ({ctype})")
-    return WhisperModel(name, device="cpu", compute_type=ctype, cpu_threads=os.cpu_count() or 2), "cpu"
+    return WhisperModel(percorso, device="cpu", compute_type=ctype, cpu_threads=os.cpu_count() or 2), "cpu"
 
 
 def run_whisper(model, audio: np.ndarray, total: float, args: Opzioni):
@@ -444,13 +507,24 @@ def run_whisper(model, audio: np.ndarray, total: float, args: Opzioni):
     )
     words = []
     t0 = time.time()
-    for seg in segments:
-        for w in seg.words or []:
-            words.append({"s": float(w.start), "e": float(w.end), "w": w.word})
-        done = min(seg.end / total, 1.0) if total else 0
-        log.progresso(f"  trascrizione {done * 100:5.1f}%  ({time.time() - t0:.0f} s)")
-    log.fine_progresso()
+    try:
+        for seg in segments:
+            for w in seg.words or []:
+                words.append({"s": float(w.start), "e": float(w.end), "w": w.word})
+            done = min(seg.end / total, 1.0) if total else 0
+            log.progresso(f"  trascrizione {done * 100:5.1f}%  ({time.time() - t0:.0f} s)")
+    finally:  # anche in caso d'errore, il messaggio va su una riga sua
+        log.fine_progresso()
     return words
+
+
+def carica_in(state, args: Opzioni, device: str) -> None:
+    """Mette il modello in `state`. Se non si carica esce: a differenza di un errore su un file, è inutile proseguire."""
+    try:
+        state["model"], state["device"] = load_model(args.modello, device, args.compute_type)
+    except Exception as exc:
+        logger.debug("Caricamento del modello fallito", exc_info=True)
+        raise SystemExit(f"Il modello Whisper '{args.modello}' non si carica: {exc}") from exc
 
 
 def transcribe_intervals(todo, mono: np.ndarray, args: Opzioni, state) -> list[dict]:
@@ -462,14 +536,14 @@ def transcribe_intervals(todo, mono: np.ndarray, args: Opzioni, state) -> list[d
 
     try:
         if state["model"] is None:
-            state["model"], state["device"] = load_model(args.modello, args.device, args.compute_type)
+            carica_in(state, args, args.device)
         rel = run_whisper(state["model"], audio, total, args)
     except Exception as exc:
         cuda_err = re.search(r"cuda|cublas|cudnn|libcu|CUDA", str(exc), re.I)
         if state.get("device") != "cuda" or args.device == "cuda" or not cuda_err:
             raise
         logger.warning(f"GPU non utilizzabile ({exc}); ripiego sul processore.")
-        state["model"], state["device"] = load_model(args.modello, "cpu", args.compute_type)
+        carica_in(state, args, "cpu")
         rel = run_whisper(state["model"], audio, total, args)
 
     out = []
@@ -559,6 +633,9 @@ def run(input: Path, args: Opzioni) -> None:
         raise SystemExit(manca_programma("ffmpeg"))
     if not input.is_file():
         raise SystemExit(f"File non trovato: {input}")
+    trascrive = not (args.no_trascrizione or args.solo_segmenti)
+    if trascrive:
+        controlla_lingua(args.lingua)
     stem = input.stem
     args.outdir = args.outdir or input.parent / f"{stem}_output"
     args.outdir.mkdir(parents=True, exist_ok=True)
@@ -574,6 +651,8 @@ def run(input: Path, args: Opzioni) -> None:
         logger.info(f"Uso la segmentazione esistente: {tsv.name}")
         segs = read_tsv(tsv)
     else:
+        if trascrive:  # meglio saperlo prima della segmentazione, che può durare minuti
+            controlla_modello(args.modello)
         segs = clean_segments(segment_audio(input, args.blocco_segmentazione), args.min_parlato, args.min_musica)
         write_tsv(tsv, segs)
         logger.info(f"Segmentazione salvata in {tsv}")
