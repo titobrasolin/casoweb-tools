@@ -66,6 +66,18 @@ uv tool install --python 3.12 \
     "casoweb-tools[separa-parlato,cpu] @ git+https://github.com/titobrasolin/casoweb-tools.git"
 ```
 
+### Con `trascrivi`
+
+Serve solo Whisper, senza TensorFlow. Chi ha già installato `separa-parlato`
+ha tutto il necessario; altrimenti:
+
+```bash
+uv tool install --force 'casoweb-tools[trascrivi] @ git+https://github.com/titobrasolin/casoweb-tools.git'
+```
+
+Con questa installazione si usa il processore; per la scheda NVIDIA serve
+l'installazione completa di `separa-parlato`, che porta le librerie CUDA.
+
 Se qualcosa manca, `casoweb` se ne accorge e suggerisce il comando adatto a
 come è stato installato e alla presenza o meno della GPU.
 
@@ -121,6 +133,7 @@ Con `-v WARNING` restano solo avvisi ed errori.
 | Comando | Cosa fa | Articolo |
 |---|---|---|
 | `casoweb separa-parlato` | Separa parlato e musica in una registrazione (trasmissione radio, podcast, conferenza...), produce l'audio col solo parlato e quello con la musica silenziata, e i rispettivi sottotitoli `.srt` (faster-whisper, GPU se disponibile). | [Dall'intervista radio ai sottotitoli, senza la musica](https://www.casoweb.eu/?view=article&id=307&catid=90) |
+| `casoweb trascrivi` | Trascrive messaggi vocali (WhatsApp, Telegram...) e altri audio di solo parlato in `.txt`, a richiesta anche `.srt`, tutto sul proprio PC (faster-whisper, GPU se disponibile). Vedi [docs/trascrivi.md](docs/trascrivi.md). | in preparazione |
 | `casoweb pulisci-audio` | Ripulisce l'audio di una registrazione in presa diretta (rumore, rimbombo, volume), con trattamenti diversi per parlato e musica; motore ffmpeg o DeepFilterNet. Vedi [docs/pulisci-audio.md](docs/pulisci-audio.md). | [Ripulire l'audio di una serata in sala: rumore, rimbombo e musica](https://www.casoweb.eu/?view=article&id=319&catid=90) |
 | `casoweb rileva-suoni` | Trova applausi e altri suoni noti (YAMNet TFLite, pochi MB, solo CPU) e scrive i tempi in `.srt` e `.tsv`. Vedi [docs/rileva-suoni.md](docs/rileva-suoni.md). | [Dove sono gli applausi? Un classificatore audio su un computer modesto](https://www.casoweb.eu/?view=article&id=321&catid=90) |
 | `casoweb trova-offset` | Dice in che istante di una registrazione lunga comincia un estratto (impronta spettrale + raffinamento, regge a codifiche diverse). Vedi [docs/trova-offset.md](docs/trova-offset.md). | [In che punto della registrazione comincia questo estratto?](https://www.casoweb.eu/?view=article&id=320&catid=90) |
@@ -150,6 +163,7 @@ casoweb-tools/
 │       ├── cmds/               # un sottocomando per esperimento (solo interfaccia)
 │       ├── ambiente.py         # come è installato casoweb, per i messaggi d'errore
 │       ├── separa_parlato.py   # logica, importata solo quando serve
+│       ├── trascrivi.py        # messaggi vocali, con il Whisper di separa_parlato
 │       ├── video_da_audio.py
 │       ├── canon_avi.py        # contenitore AVI nello stile Canon PowerShot
 │       ├── video_per_canon.py
