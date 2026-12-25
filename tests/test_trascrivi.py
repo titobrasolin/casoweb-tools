@@ -78,10 +78,22 @@ def test_non_tocca_le_correzioni(tmp_path, whisper_finto):
     txt.write_text("corretto a mano\n", encoding="utf-8")
     res = CliRunner().invoke(main, ["trascrivi", str(src)])
     assert res.exit_code == 0 and not whisper_finto and "corretto a mano" in res.output
-    CliRunner().invoke(main, ["trascrivi", str(src), "--srt"])  # manca solo l'srt
+    res = CliRunner().invoke(main, ["trascrivi", str(src), "--srt"])  # manca solo l'srt
+    assert "corretto a mano" in res.output and "ciao Tito." not in res.output
     assert txt.read_text(encoding="utf-8") == "corretto a mano\n" and (tmp_path / "v.srt").exists()
     CliRunner().invoke(main, ["trascrivi", str(src), "--sovrascrivi"])
     assert txt.read_text(encoding="utf-8").startswith("ciao Tito.")
+
+
+@needs_ffmpeg
+def test_correzione_salvata_non_in_utf8(tmp_path, whisper_finto):
+    src = _vocale(tmp_path / "v.ogg")
+    originale = "perché no\n".encode("cp1252")
+    (tmp_path / "v.txt").write_bytes(originale)
+    res = CliRunner().invoke(main, ["trascrivi", str(src), str(_vocale(tmp_path / "w.ogg"))])
+    assert res.exit_code == 0, res.output
+    assert "perch" in res.output and (tmp_path / "w.txt").exists()
+    assert (tmp_path / "v.txt").read_bytes() == originale
 
 
 @needs_ffmpeg

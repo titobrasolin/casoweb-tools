@@ -72,6 +72,11 @@ def paragrafi(parole: list[dict], pausa: float = 1.5) -> str:
     return "\n\n".join(t for t in testi if t)
 
 
+def leggi_testo(txt: Path) -> str:
+    """Una trascrizione già presente, solo da mostrare: un editor può averla salvata non in UTF-8."""
+    return txt.read_text(encoding="utf-8-sig", errors="replace").strip()
+
+
 def opzioni_whisper(o: Opzioni) -> sp.Opzioni:
     prompt = o.prompt or (f"Messaggio vocale. Nomi: {o.nomi}." if o.nomi else None)
     return sp.Opzioni(modello=o.modello, device=o.device, compute_type=o.compute_type,
@@ -95,7 +100,7 @@ def run(ingressi: list[Path], o: Opzioni, mostra: Callable[[str], None] = print)
         intestazione = f"== {audio.name}"
         if not mancano:
             logger.info(f"[{n}/{len(dest)}] {audio.name}: già trascritto (--sovrascrivi per rifarlo)")
-            mostra(f"{intestazione}\n{txt.read_text(encoding='utf-8').strip()}\n")
+            mostra(f"{intestazione}\n{leggi_testo(txt)}\n")
             continue
         try:
             mono = sp.load_mono16k(audio)
@@ -114,6 +119,8 @@ def run(ingressi: list[Path], o: Opzioni, mostra: Callable[[str], None] = print)
         # un .txt già presente può essere stato corretto a mano: si scrive solo ciò che manca
         if txt in mancano:
             txt.write_text(testo + "\n" if testo else "", encoding="utf-8")
+        else:
+            testo = leggi_testo(txt)
         if srt in mancano:
             sp.write_srt(srt, sp.build_cues(parole, [(0.0, durata)]) if parole else [], None)
         mostra(f"{intestazione}\n{testo or '(nessun parlato)'}\n")
