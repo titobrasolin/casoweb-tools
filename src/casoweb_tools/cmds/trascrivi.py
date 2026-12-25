@@ -50,8 +50,8 @@ def trascrivi(ingressi: tuple[Path, ...], **opzioni) -> None:
 
     \b
     Accanto a ogni file scrive <nome>.txt e mostra il testo a schermo.
-    L'elaborazione avviene tutta su questo PC: la rete serve solo la prima
-    volta, per scaricare il modello.
+    L'elaborazione avviene tutta su questo PC: la rete serve solo a scaricare
+    il modello la prima volta e a controllare se è aggiornato le successive.
 
     Richiede ffmpeg di sistema e l'extra "trascrivi" (o "separa-parlato", che lo comprende).
     """

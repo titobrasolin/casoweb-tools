@@ -7,7 +7,8 @@ Usa lo stesso Whisper di `casoweb separa-parlato` (GPU se disponibile, altriment
 processore), caricato una volta sola per tutti i file. Non segmenta parlato e
 musica, quindi non richiede TensorFlow.
 
-L'audio resta sul PC: in rete si va solo la prima volta, per scaricare il modello.
+L'audio resta sul PC: la rete serve a scaricare il modello la prima volta e poi, a ogni
+avvio, a controllare se è aggiornato (HF_HUB_OFFLINE=1 evita anche questo).
 
 Interfaccia a riga di comando: `casoweb trascrivi` (vedi casoweb_tools.cmds.trascrivi).
 """

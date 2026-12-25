@@ -28,8 +28,10 @@ passa da soli al processore.
 
 ## Buono a sapersi
 
-- **Riservatezza.** L'audio non lascia il PC. La rete serve solo la prima volta,
-  per scaricare il modello da Hugging Face (circa 1,6 GB per `large-v3-turbo`).
+- **Riservatezza.** L'audio non lascia il PC. La rete serve la prima volta
+  per scaricare il modello da Hugging Face (circa 1,6 GB per `large-v3-turbo`);
+  in seguito, a ogni avvio, si controlla soltanto se il modello è aggiornato.
+  Per non collegarsi affatto: `HF_HUB_OFFLINE=1 casoweb trascrivi vocale.ogg`.
 - **Nomi propri.** Sono l'errore più comune: `--nomi` suggerisce a Whisper come
   si scrivono persone e luoghi.
 - **Vocali di uno o due secondi.** Sono i meno affidabili: con così poco contesto
