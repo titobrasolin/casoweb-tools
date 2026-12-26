@@ -78,6 +78,11 @@ può sbagliare di parecchi secondi e far cadere l'ultimo blocco oltre la fine.
 - `--compute-type auto` sceglie la precisione migliore supportata dalla GPU
   (int8 su CPU). Su schede Pascal come la GTX 1060 può convenire forzare
   `--compute-type int8`.
+- TensorFlow non occupa più tutta la memoria della scheda
+  (`TF_FORCE_GPU_ALLOW_GROWTH`): altrimenti Whisper, caricato dopo la
+  segmentazione, poteva restarne senza e ripiegare sul processore.
+- L'extra limita cuDNN a versioni precedenti la 9.11: su una GTX 1060 la
+  9.29 fa fallire la segmentazione, la 9.10 funziona.
 - Riferimenti misurati per l'articolo, con il modello `large-v3-turbo` su
   31 minuti di parlato: circa 40 minuti con un i5-5200U, meno di 2 con una
   GTX 1060.

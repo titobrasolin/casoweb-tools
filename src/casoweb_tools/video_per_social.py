@@ -65,6 +65,7 @@ LOOK = ("bn", "colore")
 GRANA = ("pellicola", "fotocopia", "nessuna")
 STILI_TESTO = ("carta", "contorno")
 MAX_BITRATE = "8M"
+ENCODER = ("x264", "nvenc")
 
 # pesi R, G, B del bianco e nero: un po' più di rosso e verde della luminanza video,
 # come le pellicole pancromatiche (pelle più chiara, blu più scuri)
@@ -97,6 +98,7 @@ class Opzioni:
     dissolvenza: float = 0.5
     dissolvenza_audio: float = 0.3
     crf: int = 23
+    encoder: str = "x264"  # x264 (processore) | nvenc (scheda NVIDIA)
     uscita: Path | None = None
 
 
@@ -361,6 +363,14 @@ def build_af(o: Opzioni, durata: float) -> str:
     return f"afade=t=in:st=0:d={d:g},afade=t=out:st={max(durata - d, 0):.3f}:d={d:g}"
 
 
+def opzioni_video(o: Opzioni) -> list[str]:
+    if o.encoder == "nvenc":
+        # -cq è l'equivalente approssimativo del crf; b:v 0 lascia decidere alla qualità, con il solo tetto
+        return ["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "vbr", "-cq", str(o.crf),
+                "-b:v", "0", "-spatial-aq", "1"]
+    return ["-c:v", "libx264", "-preset", "medium", "-tune", "grain", "-crf", str(o.crf)]
+
+
 def build_command(ingresso: Path, o: Opzioni, vf: str, af: str, durata: float, uscita: Path) -> list[str]:
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
     if logger.isEnabledFor(logging.INFO):
@@ -373,7 +383,7 @@ def build_command(ingresso: Path, o: Opzioni, vf: str, af: str, durata: float, u
             "-vf", vf, "-af", af,
             # la grana cambia a ogni fotogramma e non si comprime: senza tetto il bitrate sale oltre i 30 Mbit/s,
             # che i social ricomprimono comunque
-            "-c:v", "libx264", "-preset", "medium", "-tune", "grain", "-crf", str(o.crf),
+            *opzioni_video(o),
             "-maxrate", MAX_BITRATE, "-bufsize", "16M", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", uscita.name]
     return cmd
@@ -442,7 +452,9 @@ def converti(ingresso: Path, o: Opzioni) -> Path:
     try:
         subprocess.run(cmd, check=True, cwd=uscita.parent)
     except subprocess.CalledProcessError as e:
-        sys.exit(f"\nffmpeg ha fallito (codice {e.returncode}).")
+        aiuto = ("\nSe l'errore riguarda NVENC, servono una scheda NVIDIA e un ffmpeg con h264_nvenc: "
+                 "altrimenti usa --encoder x264.") if o.encoder == "nvenc" else ""
+        sys.exit(f"\nffmpeg ha fallito (codice {e.returncode}).{aiuto}")
     logger.info(f"\nFatto in {time.time() - t0:.0f} s: {uscita} ({uscita.stat().st_size / 1_000_000:.1f} MB)")
     logger.info(f"Testi in {ass_lavoro}: si possono correggere e riusare con --ass.")
     return uscita

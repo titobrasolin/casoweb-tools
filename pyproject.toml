@@ -17,6 +17,9 @@ dependencies = ["click>=8.1", "click-log>=0.4", "pillow>=10"]
 # inaSpeechSegmenter (tensorflow) non ha ancora ruote per Python 3.13
 separa-parlato = [
     "inaSpeechSegmenter; python_version < '3.13'",
+    # le versioni recenti non funzionano sulle GPU Pascal: provate su una GTX 1060, la 9.29
+    # fallisce nella segmentazione ("unknown cudnn status: 5003"), la 9.10 va
+    "nvidia-cudnn-cu12<9.11; python_version < '3.13' and sys_platform == 'linux'",
     "faster-whisper",
     "numpy",
 ]

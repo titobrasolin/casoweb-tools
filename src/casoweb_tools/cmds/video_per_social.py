@@ -96,7 +96,10 @@ come quello prodotto da `casoweb pulisci-audio`.""",
 @click.option("--dissolvenza-audio", type=float, default=0.3, show_default=True,
               help="Secondi di dissolvenza dell'audio all'inizio e alla fine.")
 @click.option("--crf", type=click.IntRange(0, 51), default=23, show_default=True,
-              help=f"Qualità x264 (più alto = più leggero), con un tetto di {core.MAX_BITRATE}bit/s.")
+              help=f"Qualità (più alto = più leggero), con un tetto di {core.MAX_BITRATE}bit/s.")
+@click.option("--encoder", type=click.Choice(core.ENCODER), default="x264", show_default=True,
+              help="x264 = processore, qualità migliore a parità di peso; nvenc = scheda NVIDIA, più veloce "
+                   "(--crf diventa il -cq di NVENC, su una scala simile ma non uguale).")
 @click.option("--uscita", "-o", type=click.Path(dir_okay=False, path_type=Path),
               help="File di uscita [default: <nome>_social_<formato>.mp4 accanto alla ripresa].")
 def video_per_social(ingresso: Path, titolo: tuple[str, ...], **opzioni) -> None:
