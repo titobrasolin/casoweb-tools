@@ -40,6 +40,9 @@ from casoweb_tools.ambiente import manca_programma
 logger = logging.getLogger(__name__)
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
+# TensorFlow di norma si prende quasi tutta la VRAM e non la restituisce: Whisper, che si carica
+# dopo la segmentazione nello stesso processo, resterebbe senza e ripiegherebbe sulla CPU
+os.environ.setdefault("TF_FORCE_GPU_ALLOW_GROWTH", "true")
 
 SR = 48000  # frequenza di lavoro per il montaggio
 PARLATO, MUSICA = "parlato", "musica"

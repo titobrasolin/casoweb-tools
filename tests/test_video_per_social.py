@@ -1,6 +1,7 @@
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -154,6 +155,17 @@ def test_build_vf_colore_senza_look():
     vf = vs.build_vf(vs.Opzioni(look="colore", vignettatura=0, dissolvenza=0), (100, 100, 0, 0), 100, 100,
                      None, 5.0)
     assert vf == "crop=100:100:0:0,scale=100:100:flags=lanczos,setsar=1,format=yuv420p"
+
+
+def test_build_command_encoder():
+    def cmd(**kw):
+        return vs.build_command(Path("a.mp4"), vs.Opzioni(crf=21, **kw), "null", "anull", 5.0, Path("b.mp4"))
+    x264, nvenc = cmd(), cmd(encoder="nvenc")
+    assert x264[x264.index("-c:v") + 1] == "libx264" and x264[x264.index("-crf") + 1] == "21"
+    assert nvenc[nvenc.index("-c:v") + 1] == "h264_nvenc" and nvenc[nvenc.index("-cq") + 1] == "21"
+    assert "-crf" not in nvenc and "grain" not in nvenc
+    # il tetto di bitrate vale per entrambi
+    assert all(c[c.index("-maxrate") + 1] == vs.MAX_BITRATE for c in (x264, nvenc))
 
 
 # --------------------------------------------------------------------------

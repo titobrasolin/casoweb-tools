@@ -94,6 +94,12 @@ Con `crf` 23, `-tune grain` e un tetto di 8 Mbit/s si scende a circa
 perde in parte, e conviene tenerla un po' più marcata di come la si
 vorrebbe.
 
+**La codifica.** Di norma si usa x264, sul processore. Con una scheda NVIDIA
+`--encoder nvenc` è più veloce, soprattutto su un processore lento; i filtri
+del look restano comunque a carico del processore. In quel caso `--crf`
+diventa il `-cq` di NVENC, una scala simile ma non uguale: conviene
+confrontare il risultato su una clip breve.
+
 ## La macchina da scrivere
 
 Un sottotitolo diventa una serie di eventi ASS, uno per ogni carattere
